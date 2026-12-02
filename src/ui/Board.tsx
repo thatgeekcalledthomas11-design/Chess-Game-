@@ -13,6 +13,7 @@ interface Props {
   fen: string; orientation: 'white' | 'black';
   canMove?: boolean; lastMove?: string; arrows?: { uci: string; brush: 'green' | 'red' | 'blue' }[];
   onMove?: (uci: string) => void;
+  onSelect?: (square: string) => void; coords?: boolean;
 }
 
 function dests(fen: string): Map<Key, Key[]> {
@@ -24,15 +25,17 @@ function dests(fen: string): Map<Key, Key[]> {
   return m;
 }
 
-export function Board({ fen, orientation, canMove, lastMove, arrows = [], onMove }: Props) {
+export function Board({ fen, orientation, canMove, lastMove, arrows = [], onMove, onSelect, coords = true }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const api = useRef<Api | undefined>(undefined);
   const cb = useRef(onMove);
   cb.current = onMove;
+  const sel = useRef(onSelect);
+  sel.current = onSelect;
 
   useEffect(() => {
     api.current = Chessground(el.current!, {
-      animation: { duration: 180 }, coordinates: true,
+      animation: { duration: 180 }, coordinates: coords, events: { select: k => sel.current?.(k) },
       movable: { free: false, showDests: true, events: { after: (o, d) => cb.current?.(o + d) } },
       premovable: { enabled: false }, drawable: { enabled: true },
     });

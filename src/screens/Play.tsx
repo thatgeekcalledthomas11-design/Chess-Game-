@@ -10,7 +10,7 @@ import { CLOCKS, loadSettings, parseClock, saveSettings, type Settings } from '.
 interface Active {
   level: BotLevel; me: Color; clock: string; practice: boolean;
   ucis: string[]; ms: [number, number] | null; clocks: number[]; bot: BotState;
-  startFen: string; label?: string; jump?: Situation;
+  startFen: string; label?: string; jump?: Situation; drill?: string; check: boolean;
 }
 const LEVELS: BotLevel[] = [400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 'max'];
 const botName = (l: BotLevel) => (l === 'max' ? 'Stockfish (full strength)' : `Bot ${l}`);
@@ -24,8 +24,11 @@ export function Play() {
   const [now, setNow] = useState(Date.now());
   const turnStart = useRef(Date.now());
   const thinking = useRef(false);
+  const [pending, setPending] = useState<string | null>(null);
+  const [ticks, setTicks] = useState<boolean[]>([false, false, false]);
+  const [boardKey, setBoardKey] = useState(0);
 
-  useEffect(() => { (async () => { setSet(await loadSettings()); const a = await kv.get<Active | null>('active', null); setG(a && { ...a, startFen: a.startFen ?? DEFAULT_POSITION }); turnStart.current = Date.now(); })(); }, []);
+  useEffect(() => { (async () => { setSet(await loadSettings()); const a = await kv.get<Active | null>('active', null); setG(a && { ...a, startFen: a.startFen ?? DEFAULT_POSITION, check: a.check ?? false }); turnStart.current = Date.now(); })(); }, []);
 
   const c = g ? chessOf(g.startFen, g.ucis) : new Chess();
   const turn = c.turn();
@@ -43,6 +46,10 @@ export function Play() {
       clocks: game.ms ? game.clocks : undefined, timeControl: game.clock,
     });
     await kv.set('active', null);
+    if (game.drill && result !== '1/2-1/2' && (result === '1-0') === (game.me === 'w')) {
+      const w = await kv.get<Record<string, number>>('drillWins', {});
+      w[game.drill] = (w[game.drill] ?? 0) + 1; await kv.set('drillWins', w);
+    }
     if (game.jump) { // Jump-in record by situation
       const st = await kv.get<Record<string, { w: number; d: number; l: number }>>('jumpStats', {});
       const r = (st[game.jump] ??= { w: 0, d: 0, l: 0 });
@@ -103,7 +110,7 @@ export function Play() {
     const me: Color = from ? from.me : s.color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : s.color;
     const tc = parseClock(s.clock);
     const a: Active = { level: s.botLevel, me, clock: s.clock, practice: s.practice, ucis: [], ms: tc ? [tc.ms, tc.ms] : null, clocks: [], bot: { lastBlunderPly: -99 },
-      startFen: from?.fen ?? DEFAULT_POSITION, label: from?.label, jump: from?.jump };
+      startFen: from?.fen ?? DEFAULT_POSITION, label: from?.label, jump: from?.jump, drill: from?.drill, check: s.blunderCheck };
     saveSettings(s); getEngine(s.engine).newGame();
     turnStart.current = Date.now(); ending.current = false; setOver(null); setG(a); kv.set('active', a);
   }
@@ -124,9 +131,21 @@ export function Play() {
   return <main>
     {g.label && <p class="muted" style="margin:0 0 4px">{g.label}</p>}
     <div class="row" style="margin-bottom:6px"><b>{botName(g.level)}</b>{clock(them)}</div>
-    <Board fen={c.fen()} orientation={g.me === 'w' ? 'white' : 'black'} canMove={!over && turn === g.me}
-      lastMove={g.ucis.at(-1)} onMove={u => play(u.length === 4 && /[18]$/.test(u.slice(2)) && c.get(u.slice(0, 2) as never)?.type === 'p' ? u + 'q' : u)} />
+    <Board fen={c.fen()} orientation={g.me === 'w' ? 'white' : 'black'} canMove={!over && turn === g.me && !pending}
+      key={boardKey} lastMove={g.ucis.at(-1)} onMove={u => {
+        const uci = u.length === 4 && /[18]$/.test(u.slice(2)) && c.get(u.slice(0, 2) as never)?.type === 'p' ? u + 'q' : u;
+        if (g.check) { setPending(uci); setTicks([false, false, false]); } else play(uci);
+      }} />
     <div class="row" style="margin-top:6px"><b>You</b>{clock(g.me)}</div>
+    {pending && <div class="card" style="border:1px solid var(--orange)">
+      <b>Before you play {(() => { try { return new Chess(c.fen()).move({ from: pending.slice(0, 2), to: pending.slice(2, 4), promotion: pending[4] || 'q' }).san; } catch { return pending; } })()}:</b>
+      {['Their checks after my move?', 'Their captures after my move?', 'Their threats after my move?'].map((t, k) =>
+        <label style="color:var(--text);margin:6px 0"><input type="checkbox" style="width:auto;margin-right:8px" checked={ticks[k]}
+          onChange={() => setTicks(ticks.map((v, j) => (j === k ? !v : v)))} />{t}</label>)}
+      <div class="row" style="margin-top:8px">
+        <button class="primary" disabled={!ticks.every(Boolean)} onClick={() => { const u = pending; setPending(null); play(u); }}>Play it</button>
+        <button onClick={() => { setPending(null); setBoardKey(boardKey + 1); }}>Change move</button>
+      </div></div>}
     {over ? <div class="card">
       <b>{over.text}</b>
       <div class="row" style="margin-top:10px">
@@ -144,7 +163,7 @@ export function Play() {
 function Setup({ s, onStart }: { s: Settings; onStart: (s: Settings) => void }) {
   const [v, setV] = useState(s);
   const [from, setFrom] = useState<StartFrom | null>(null);
-  useEffect(() => { kv.get<StartFrom | null>('startFrom', null).then(setFrom); }, []);
+  useEffect(() => { kv.get<StartFrom | null>('startFrom', null).then(f => { setFrom(f); if (f?.level !== undefined) setV(x => ({ ...x, botLevel: f.level! })); }); }, []);
   return <main>
     <h1>New game</h1>
     {from && <div class="card"><b>Starting from a position</b><div class="muted">{from.label}. You play {from.me === 'w' ? 'White' : 'Black'}.</div>
@@ -162,6 +181,7 @@ function Setup({ s, onStart }: { s: Settings; onStart: (s: Settings) => void }) 
       {CLOCKS.map(k => <option value={k}>{k === 'none' ? 'No clock' : k}</option>)}
     </select>
     <label><input type="checkbox" style="width:auto" checked={v.practice} onChange={e => setV({ ...v, practice: (e.target as HTMLInputElement).checked })} /> Practice game (takebacks allowed)</label>
+    <label><input type="checkbox" style="width:auto" checked={v.blunderCheck} onChange={e => setV({ ...v, blunderCheck: (e.target as HTMLInputElement).checked })} /> Blunder-check prompt before each move</label>
     <button class="primary big" style="width:100%;margin-top:14px" onClick={() => onStart(v)}>Start</button>
   </main>;
 }

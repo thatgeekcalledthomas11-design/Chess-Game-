@@ -42,6 +42,8 @@ export function Home() {
       <a href="#/jump"><button class="big" style="width:100%">Jump in</button></a>
       <a href="#/puzzles"><button class="big" style="width:100%">Puzzles<div class="muted">Rating {due.rating || '…'}</div></button></a>
       <a href="#/learn"><button class="big" style="width:100%">Openings</button></a>
+      <a href="#/train"><button class="big" style="width:100%">Train<div class="muted">Drills & vision</div></button></a>
+      <a href="#/progress"><button class="big" style="width:100%">Progress</button></a>
     </div>
     {due.lines > 0 && <a href="#/learn" style="color:inherit;text-decoration:none"><div class="card"><b>{due.lines} opening line{due.lines > 1 ? 's' : ''} due for review</b>
       <div class="muted">A minute or two keeps them fresh.</div></div></a>}

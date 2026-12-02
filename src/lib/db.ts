@@ -13,7 +13,7 @@ export interface Game {
 }
 export type Situation = 'even' | 'winning' | 'losing' | 'any';
 /** A position to start the next bot game from (set by Jump-in or an opening course). */
-export interface StartFrom { fen: string; me: Color; label: string; jump?: Situation }
+export interface StartFrom { fen: string; me: Color; label: string; jump?: Situation; drill?: string; level?: number | 'max' }
 export type Activity = 'play' | 'review' | 'puzzles' | 'openings' | 'other';
 export type DayTime = Partial<Record<Activity, number>>; // seconds
 
