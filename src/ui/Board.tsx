@@ -47,7 +47,8 @@ export function Board({ fen, orientation, canMove, lastMove, arrows = [], onMove
       lastMove: lastMove ? [lastMove.slice(0, 2) as Key, lastMove.slice(2, 4) as Key] : undefined,
       movable: { color: canMove ? turn : undefined, dests: canMove ? dests(fen) : new Map() },
     });
-    const shapes: DrawShape[] = arrows.map(a => ({ orig: a.uci.slice(0, 2) as Key, dest: a.uci.slice(2, 4) as Key, brush: a.brush }));
+    // a 2-letter square draws a circle, a 4-letter move draws an arrow
+    const shapes: DrawShape[] = arrows.map(a => ({ orig: a.uci.slice(0, 2) as Key, dest: (a.uci.slice(2, 4) || undefined) as Key | undefined, brush: a.brush }));
     api.current?.setAutoShapes(shapes);
   }, [fen, orientation, canMove, lastMove, JSON.stringify(arrows)]);
 

@@ -9,7 +9,11 @@ export interface Game {
   white: string; black: string; myColor: Color; result: string; // '1-0' | '0-1' | '1/2-1/2' | '*'
   startFen: string; ucis: string[]; clocks?: number[]; // seconds left after each move
   timeControl?: string; url?: string; review?: GameReview;
+  label?: string; jump?: Situation; // set for games started from a position
 }
+export type Situation = 'even' | 'winning' | 'losing' | 'any';
+/** A position to start the next bot game from (set by Jump-in or an opening course). */
+export interface StartFrom { fen: string; me: Color; label: string; jump?: Situation }
 export type Activity = 'play' | 'review' | 'other';
 export type DayTime = Partial<Record<Activity, number>>; // seconds
 
