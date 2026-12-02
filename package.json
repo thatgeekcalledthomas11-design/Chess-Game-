@@ -1,0 +1,28 @@
+{
+  "name": "chess-trainer",
+  "version": "1.0.0",
+  "scripts": {
+    "copy-engine": "node scripts/copy-engine.js",
+    "dev": "vite",
+    "build": "npm run copy-engine && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "tsx tests/review.test.ts"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "chessground": "^9.2.1",
+    "idb": "^8.0.4",
+    "preact": "^11.2.0",
+    "stockfish": "^19.0.1"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  },
+  "private": true,
+  "type": "module"
+}
