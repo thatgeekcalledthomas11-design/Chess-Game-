@@ -9,9 +9,10 @@ import 'chessground/assets/chessground.base.css';
 import 'chessground/assets/chessground.brown.css';
 import 'chessground/assets/chessground.cburnett.css';
 
+export type Brush = 'green' | 'red' | 'blue' | 'yellow' | 'paleBlue' | 'paleGreen' | 'paleRed' | 'paleGrey';
 interface Props {
   fen: string; orientation: 'white' | 'black';
-  canMove?: boolean; lastMove?: string; arrows?: { uci: string; brush: 'green' | 'red' | 'blue' }[];
+  canMove?: boolean; lastMove?: string; arrows?: { uci: string; brush: Brush }[];
   onMove?: (uci: string) => void;
   onSelect?: (square: string) => void; coords?: boolean;
 }

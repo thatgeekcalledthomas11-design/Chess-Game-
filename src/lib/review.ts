@@ -3,22 +3,25 @@ import { Chess, type Color, type Square } from 'chess.js';
 import type { Analyser } from './engine';
 import type { Line } from './uci';
 import { winPct, moveAccuracy, labelFor, isOnlyMove, gameAccuracy, type Label } from './evals';
-import { NAME, fenKey, materialGain, materialGainMax, nullMoveFen, san, sanLine } from './chessutil';
+import { NAME, VALUE, fenKey, materialGain, materialGainMax, nullMoveFen, phaseOf, san, sanLine, tacticOf, type Phase } from './chessutil';
 
-export type Tag = 'allowed-mate' | 'missed-threat' | 'hung-piece' | 'missed-win' | 'positional';
+export type Tag = 'allowed-mate' | 'missed-threat' | 'walked-into-tactic' | 'hung-piece' | 'missed-punish' | 'missed-win' | 'positional';
 export const TAG_TEXT: Record<Tag, string> = {
-  'allowed-mate': 'Allowed mate', 'missed-threat': 'Missed their threat', 'hung-piece': 'Hung a piece',
-  'missed-win': 'Missed a win', positional: 'Positional',
+  'allowed-mate': 'Allowed mate', 'missed-threat': 'Missed their threat', 'walked-into-tactic': 'Walked into a tactic',
+  'hung-piece': 'Hung a piece', 'missed-punish': 'Missed their blunder', 'missed-win': 'Missed a win', positional: 'Positional',
 };
+/** Bump when the review format or rules change; older reviews are redone (fast, evaluations are cached). */
+export const REVIEW_VERSION = 2;
 
 export interface MoveReview {
   ply: number; color: Color; san: string; uci: string; fenBefore: string;
-  bestUci: string; bestSan: string; bestLine: string[];
-  winBefore: number; winAfter: number; accuracy: number; label: Label;
+  bestUci: string; bestSan: string; bestLine: string[]; bestPv: string[];
+  replyUci?: string; replyLine: string[]; // the opponent's best answer to the move played
+  winBefore: number; winAfter: number; accuracy: number; label: Label; phase: Phase;
   tag?: Tag; explain?: string;
 }
 export interface GameReview {
-  version: 1; depth: number; whiteWins: number[]; moves: MoveReview[];
+  version: number; depth: number; whiteWins: number[]; moves: MoveReview[];
   accuracy: { w: number | null; b: number | null };
 }
 
@@ -75,18 +78,19 @@ export async function reviewGame(startFen: string, ucis: string[], engine: Analy
     const m: MoveReview = {
       ply: i + 1, color, san: sans[i], uci: ucis[i], fenBefore: fens[i],
       bestUci: best?.uci ?? ucis[i], bestSan: best ? san(fens[i], best.uci) : sans[i],
-      bestLine: best ? sanLine(fens[i], best.pv) : [],
-      winBefore, winAfter, accuracy: moveAccuracy(winBefore, winAfter),
+      bestLine: best ? sanLine(fens[i], best.pv) : [], bestPv: best ? best.pv.slice(0, 8) : [],
+      replyUci: all[i + 1][0]?.uci, replyLine: all[i + 1][0] ? sanLine(fens[i + 1], all[i + 1][0].pv, 4) : [],
+      winBefore, winAfter, accuracy: moveAccuracy(winBefore, winAfter), phase: phaseOf(fens[i], i),
       label: labelFor(winBefore - winAfter, playedBest, isOnlyMove(all[i])),
     };
     if ((m.label === 'blunder' || m.label === 'mistake') && (!o.myColor || o.myColor === color)) {
-      Object.assign(m, await whyTag(fens[i], fens[i + 1], all[i], all[i + 1], m, i ? sans[i - 1] : '', lines));
+      Object.assign(m, await whyTag(fens[i], fens[i + 1], all[i], all[i + 1], m, moves[i - 1], lines));
     }
     moves.push(m);
   }
   const accs = moves.map(m => m.accuracy);
   return {
-    version: 1, depth: quick, whiteWins, moves,
+    version: REVIEW_VERSION, depth: quick, whiteWins, moves,
     accuracy: { w: gameAccuracy(whiteWins, accs, 'w'), b: gameAccuracy(whiteWins, accs, 'b') },
   };
 }
@@ -97,12 +101,15 @@ const sqOf = (uci: string) => uci.slice(2, 4);
 
 /** Works out why a bad move was bad. First matching rule wins; otherwise "positional". */
 async function whyTag(
-  before: string, after: string, ls: Line[], reply: Line[], m: MoveReview, prevSan: string,
+  before: string, after: string, ls: Line[], reply: Line[], m: MoveReview, prev: MoveReview | undefined,
   lines: (fen: string, d: number, mpv?: number) => Promise<Line[]>,
 ): Promise<{ tag: Tag; explain: string }> {
-  const me = m.color, them = opp(me);
+  const me = m.color, them = opp(me), prevSan = prev?.san ?? '';
   const r = reply[0];
-  const replyGain = r ? (r.mate !== undefined && r.mate > 0 ? 99 : materialGain(after, r.pv, them)) : 0;
+  // Net material they win, counting what your own move captured (so an even trade is 0).
+  const took = new Chess(before).get(sqOf(m.uci) as Square);
+  const tookValue = took && took.color === them ? VALUE[took.type] : 0;
+  const replyGain = r ? (r.mate !== undefined && r.mate > 0 ? 99 : materialGain(after, r.pv, them) - tookValue) : 0;
   const replyText = r ? sanLine(after, r.pv, 4).join(' ') : '';
 
   if (r?.mate !== undefined && r.mate > 0)
@@ -119,6 +126,10 @@ async function whyTag(
     }
   }
 
+  const tac = r && replyGain >= 2 ? tacticOf(after, r.uci, me) : null;
+  const replyCaptures = !!r && !!piece(after, sqOf(r.uci));
+  if (tac && (tac.kind === 'fork' || !replyCaptures)) return { tag: 'walked-into-tactic', explain: `${m.san} walked into a ${tac.kind}: ${tac.text}. ${replyText}. Best was ${m.bestSan}.` };
+
   const victim = r ? piece(after, sqOf(r.uci)) : null;
   if (r && victim && victim.color === me && replyGain >= 2) {
     const name = NAME[victim.type], sq = sqOf(r.uci);
@@ -130,12 +141,17 @@ async function whyTag(
 
   const b = ls[0];
   if (b && b.uci !== m.uci) {
+    const punish = !!prev && (prev.label === 'blunder' || prev.label === 'mistake'); // they had just blundered
+    const tag: Tag = punish ? 'missed-punish' : 'missed-win';
+    const lead = punish ? `They blundered with ${prevSan}, and you missed it. ` : '';
     if (b.mate !== undefined && b.mate > 0)
-      return { tag: 'missed-win', explain: `You had mate in ${b.mate}: ${m.bestLine.join(' ')}.` };
+      return { tag, explain: `${lead}You had mate in ${b.mate}: ${m.bestLine.join(' ')}.` };
     if (materialGainMax(before, b.pv, me) >= 2) {
+      const ft = tacticOf(before, b.uci, them);
       const cap = piece(before, sqOf(b.uci));
       const what = cap && cap.color === them ? `their ${NAME[cap.type]}` : 'material';
-      return { tag: 'missed-win', explain: `You could have won ${what} with ${m.bestSan}: ${m.bestLine.join(' ')}.` };
+      const how = ft ? `${ft.text.replace(/your/g, 'their')}, winning ${what === 'material' ? 'material' : what}` : `You could have won ${what} with ${m.bestSan}`;
+      return { tag, explain: `${lead}${how}: ${m.bestLine.join(' ')}.` };
     }
   }
   return { tag: 'positional', explain: `Stockfish preferred ${m.bestSan}: ${m.bestLine.slice(0, 4).join(' ')}.` };

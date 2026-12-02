@@ -7,7 +7,7 @@ import { dueCount } from '../lib/book';
 import { loadStats, mistakePuzzles } from '../lib/puzzles';
 
 /** Puzzle theme that trains each weakness. */
-const PRACTISE: Record<Tag, string> = { 'hung-piece': 'hangingPiece', 'missed-threat': 'defensiveMove', 'missed-win': 'fork', 'allowed-mate': 'mateIn2', positional: 'middlegame' };
+const PRACTISE: Record<Tag, string> = { 'hung-piece': 'hangingPiece', 'missed-threat': 'defensiveMove', 'missed-win': 'fork', 'missed-punish': 'hangingPiece', 'walked-into-tactic': 'fork', 'allowed-mate': 'mateIn2', positional: 'middlegame' };
 
 /** Average "why" tags per game over your last 20 reviewed games. */
 function weaknesses(gs: Game[]): [Tag, number][] {

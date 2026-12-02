@@ -1,13 +1,9 @@
 // Puzzle trainer: mixed, by phase, by theme, your own mistakes, speed run, and opening puzzles.
 import { useEffect, useState } from 'preact/hooks';
-import { Chess } from 'chess.js';
 import { Solver } from '../ui/Solver';
-import { getEngine } from '../lib/engine';
-import { winPct } from '../lib/evals';
-import { loadSettings } from '../lib/settings';
 import { TAG_TEXT, type Tag } from '../lib/review';
 import {
-  THEMES, ideaFor, loadStats, mistakePuzzles, pickCoursePuzzle, pickPuzzle, recordAttempt, recordMistake, solverOf,
+  THEMES, acceptNearBest, ideaFor, loadStats, mistakePuzzles, pickCoursePuzzle, pickPuzzle, recordAttempt, recordMistake, solverOf,
   type CourseKey, type Puzzle, type Stats,
 } from '../lib/puzzles';
 import { kv } from '../lib/db';
@@ -78,15 +74,6 @@ function Session({ mode }: { mode: string }) {
     setResult({ ok, delta });
   }
 
-  // For your own mistakes, any move nearly as good as Stockfish's best also counts.
-  async function accept(fen: string, uci: string) {
-    const eng = getEngine((await loadSettings()).engine);
-    const best = winPct((await eng.analyse(fen, { depth: 12 }))[0] ?? {});
-    const c = new Chess(fen); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
-    const after = c.isCheckmate() ? 100 : 100 - winPct((await eng.analyse(c.fen(), { depth: 12 }))[0] ?? {});
-    return after >= best - 5;
-  }
-
   const title = isMist ? 'My mistakes' : isRush ? 'Speed run' : mode.startsWith('course:') ? `${COURSE_NAME[mode.slice(7)]} puzzles`
     : mode.startsWith('theme:') ? THEMES[mode.slice(6)] ?? 'Puzzles' : 'Mixed puzzles';
   if (empty) return <main><h1>{title}</h1><p class="muted">{isMist ? 'No mistake puzzles due. Review more games, or come back tomorrow.' : 'No puzzles found here yet.'}</p>
@@ -99,7 +86,7 @@ function Session({ mode }: { mode: string }) {
     <div class="row"><h1 style="margin:4px 0">{title}</h1>
       <div class="muted" style="text-align:right">{isRush ? `Score ${rush.score} · ${'✗'.repeat(rush.strikes)}` : p.rating ? `Rated ${p.rating}` : ''}</div></div>
     <p class="muted" style="margin:0 0 6px">{me === 'w' ? 'White' : 'Black'} to move{isMist ? ': find the move you missed in your game.' : ' after their move.'}</p>
-    <Solver fen={p.fen} line={p.moves} me={me} onDone={done} accept={isMist ? accept : undefined} />
+    <Solver fen={p.fen} line={p.moves} me={me} onDone={done} accept={isMist ? acceptNearBest : undefined} />
     {result && <div class="card">
       <b class={result.ok ? 'lbl-best' : 'lbl-blunder'}>{result.ok ? 'Solved!' : 'Not solved this time.'}</b>
       {result.delta !== 0 && <span class="muted"> Rating {result.delta > 0 ? '+' : ''}{result.delta}</span>}

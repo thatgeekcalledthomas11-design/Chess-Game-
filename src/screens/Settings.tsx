@@ -32,6 +32,11 @@ export function SettingsScreen() {
       {!full && <p class="muted">Full Stockfish isn't included in this copy of the app yet.</p>}
     </div>
     <div class="card">
+      <b>Blunder-check prompt</b>
+      <label><input type="checkbox" style="width:auto" checked={s.blunderCheck} onChange={e => update({ blunderCheck: (e.target as HTMLInputElement).checked })} /> Ask me to tick checks, captures and threats before each move in new games</label>
+      <p class="muted">You can also skip it for one move, or turn it off for one game, from the prompt itself.</p>
+    </div>
+    <div class="card">
       <b>Chess.com username</b>
       <input style="margin-top:8px" value={s.chesscomUser} autocapitalize="off" onChange={e => update({ chesscomUser: (e.target as HTMLInputElement).value.trim() })} />
       <p class="muted">Used to import your games and to know which side you played.</p>

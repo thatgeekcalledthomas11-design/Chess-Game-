@@ -27,6 +27,9 @@ export function Play() {
   const [pending, setPending] = useState<string | null>(null);
   const [ticks, setTicks] = useState<boolean[]>([false, false, false]);
   const [boardKey, setBoardKey] = useState(0);
+  const [promo, setPromo] = useState<string | null>(null);
+  /** Your move goes through the blunder-check prompt if it's on. */
+  const submit = (uci: string) => { if (g?.check) { setPending(uci); setTicks([false, false, false]); } else play(uci); };
 
   useEffect(() => { (async () => { setSet(await loadSettings()); const a = await kv.get<Active | null>('active', null); setG(a && { ...a, startFen: a.startFen ?? DEFAULT_POSITION, check: a.check ?? false }); turnStart.current = Date.now(); })(); }, []);
 
@@ -59,7 +62,8 @@ export function Play() {
     setOver({ text, id });
   }
 
-  function play(uci: string) {
+  function play(uci: string, base: Active | null = g) {
+    const g = base; // the game to add the move to (usually the current one)
     if (!g || over) return;
     const ch = chessOf(g.startFen, g.ucis);
     const mover = ch.turn();
@@ -133,8 +137,8 @@ export function Play() {
     <div class="row" style="margin-bottom:6px"><b>{botName(g.level)}</b>{clock(them)}</div>
     <Board fen={c.fen()} orientation={g.me === 'w' ? 'white' : 'black'} canMove={!over && turn === g.me && !pending}
       key={boardKey} lastMove={g.ucis.at(-1)} onMove={u => {
-        const uci = u.length === 4 && /[18]$/.test(u.slice(2)) && c.get(u.slice(0, 2) as never)?.type === 'p' ? u + 'q' : u;
-        if (g.check) { setPending(uci); setTicks([false, false, false]); } else play(uci);
+        if (/[18]$/.test(u.slice(2, 4)) && c.get(u.slice(0, 2) as never)?.type === 'p') return setPromo(u); // choose the piece first
+        submit(u);
       }} />
     <div class="row" style="margin-top:6px"><b>You</b>{clock(g.me)}</div>
     {pending && <div class="card" style="border:1px solid var(--orange)">
@@ -145,7 +149,17 @@ export function Play() {
       <div class="row" style="margin-top:8px">
         <button class="primary" disabled={!ticks.every(Boolean)} onClick={() => { const u = pending; setPending(null); play(u); }}>Play it</button>
         <button onClick={() => { setPending(null); setBoardKey(boardKey + 1); }}>Change move</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button onClick={() => { const u = pending; setPending(null); play(u); }}>Skip check, play</button>
+        <button onClick={() => { const u = pending; setPending(null); const n = { ...g, check: false }; play(u, n); }}>Turn off this game</button>
       </div></div>}
+    {promo && <div class="sheet"><div>
+      <b>Promote to</b>
+      <div class="grid2" style="margin-top:10px">{(['q', 'r', 'b', 'n'] as const).map(p =>
+        <button class="big" onClick={() => { const u = promo + p; setPromo(null); submit(u); }}>{{ q: '♛ Queen', r: '♜ Rook', b: '♝ Bishop', n: '♞ Knight' }[p]}</button>)}</div>
+      <button style="width:100%;margin-top:10px" onClick={() => { setPromo(null); setBoardKey(boardKey + 1); }}>Cancel</button>
+    </div></div>}
     {over ? <div class="card">
       <b>{over.text}</b>
       <div class="row" style="margin-top:10px">

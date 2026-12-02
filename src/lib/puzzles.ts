@@ -1,6 +1,9 @@
 // Puzzle loading, picking and your puzzle rating.
 import { Chess } from 'chess.js';
 import { games, kv } from './db';
+import { getEngine } from './engine';
+import { winPct } from './evals';
+import { loadSettings } from './settings';
 
 /** rating 0 marks a puzzle from your own game: you move first (no opponent move is played first). */
 export interface Puzzle { id: string; fen: string; moves: string[]; rating: number; themes: string[] }
@@ -104,3 +107,12 @@ export async function recordMistake(id: string, solved: boolean) {
 
 /** Side that solves a puzzle (the first listed move is the opponent's). */
 export const solverOf = (p: Puzzle) => (p.rating === 0 ? new Chess(p.fen).turn() : new Chess(p.fen).turn() === 'w' ? 'b' : 'w');
+
+/** Any move nearly as good as Stockfish's best (within 5 points of win chance) counts as solving. */
+export async function acceptNearBest(fen: string, uci: string): Promise<boolean> {
+  const eng = getEngine((await loadSettings()).engine);
+  const best = winPct((await eng.analyse(fen, { depth: 12 }))[0] ?? {});
+  const c = new Chess(fen); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
+  const after = c.isCheckmate() ? 100 : 100 - winPct((await eng.analyse(c.fen(), { depth: 12 }))[0] ?? {});
+  return after >= best - 5;
+}

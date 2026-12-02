@@ -7,7 +7,7 @@ import { getEngine } from '../lib/engine';
 import { winPct } from '../lib/evals';
 import { loadSettings } from '../lib/settings';
 import { pickPuzzle } from '../lib/puzzles';
-import { VALUE } from '../lib/chessutil';
+import { phaseOf } from '../lib/chessutil';
 
 type Phase = 'any' | 'opening' | 'middlegame' | 'endgame';
 interface Found { fen: string; last?: string; lastSan?: string; source: string; win: number; phase: Phase }
@@ -15,11 +15,6 @@ interface Found { fen: string; last?: string; lastSan?: string; source: string; 
 const SITUATION: Record<Situation, string> = { any: 'Any', even: 'Even', winning: 'Winning (convert it)', losing: 'Losing (save it)' };
 const fits = (s: Situation, w: number) => s === 'any' ? w > 3 && w < 97 : s === 'even' ? w >= 35 && w <= 65 : s === 'winning' ? w >= 70 && w <= 97 : w >= 8 && w <= 30;
 
-function phaseOf(fen: string, ply: number): Phase {
-  let pieces = 0;
-  for (const row of new Chess(fen).board()) for (const p of row) if (p && p.type !== 'p' && p.type !== 'k') pieces += VALUE[p.type];
-  return pieces <= 26 ? 'endgame' : ply < 20 ? 'opening' : 'middlegame';
-}
 
 /** One random candidate position from your games or from real games in the puzzle set. */
 async function candidate(phase: Phase): Promise<Omit<Found, 'win'> | null> {

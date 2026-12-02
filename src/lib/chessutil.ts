@@ -70,3 +70,56 @@ export function nullMoveFen(fen: string): string | null {
 }
 
 export const fenKey = (fen: string) => fen.split(' ').slice(0, 4).join(' ');
+
+export interface Tactic { kind: 'fork' | 'pin' | 'skewer'; text: string }
+const DIRS: Record<string, [number, number][]> = {
+  b: [[1, 1], [1, -1], [-1, 1], [-1, -1]], r: [[1, 0], [-1, 0], [0, 1], [0, -1]],
+  q: [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]],
+};
+const sqName = (f: number, r: number) => 'abcdefgh'[f] + (r + 1);
+const worth = (t: PieceSymbol) => (t === 'k' ? 100 : VALUE[t]);
+
+/**
+ * Does the move `uci` (played in `fen`) create a fork, pin or skewer against `victim`?
+ * Fork: the moved piece attacks 2+ of the victim's pieces worth 3+ (or the king).
+ * Pin/skewer: a bishop, rook or queen lines up two victim pieces on one line.
+ */
+export function tacticOf(fen: string, uci: string, victim: Color): Tactic | null {
+  const c = new Chess(fen);
+  let m;
+  try { m = uciMove(c, uci); } catch { return null; }
+  const to = m.to as Square, p = c.get(to)!;
+  const attacker: Color = victim === 'w' ? 'b' : 'w';
+  const hits: Square[] = [];
+  for (const row of c.board()) for (const x of row)
+    if (x && x.color === victim && (x.type === 'k' || VALUE[x.type] >= 3) && c.attackers(x.square, attacker).includes(to)) hits.push(x.square);
+  if (hits.length >= 2) {
+    const names = hits.map(s => { const t = c.get(s)!; return `${NAME[t.type]} on ${s}`; });
+    return { kind: 'fork', text: `${m.san} forks your ${names.join(' and ')}` };
+  }
+  for (const [df, dr] of DIRS[p.type] ?? []) {
+    let f = to.charCodeAt(0) - 97 + df, r = Number(to[1]) - 1 + dr;
+    const seen: Square[] = [];
+    while (f >= 0 && f < 8 && r >= 0 && r < 8 && seen.length < 2) {
+      const s = sqName(f, r) as Square, x = c.get(s);
+      if (x) { if (x.color !== victim) break; seen.push(s); }
+      f += df; r += dr;
+    }
+    if (seen.length < 2) continue;
+    const [front, back] = seen.map(s => c.get(s)!);
+    if ((front.type === 'k' || front.type === 'q') && worth(front.type) > worth(back.type)) {
+      if (worth(back.type) >= 3) return { kind: 'skewer', text: `${m.san} skewers your ${NAME[front.type]} and the ${NAME[back.type]} behind it` };
+    } else if (worth(back.type) >= 5 && worth(back.type) > worth(front.type) && worth(front.type) >= 3) {
+      return { kind: 'pin', text: `${m.san} pins your ${NAME[front.type]} to your ${NAME[back.type]}` };
+    }
+  }
+  return null;
+}
+
+export type Phase = 'opening' | 'middlegame' | 'endgame';
+/** Endgame when little non-pawn material is left; opening for the first 20 plies. */
+export function phaseOf(fen: string, ply: number): Phase {
+  let pieces = 0;
+  for (const row of new Chess(fen).board()) for (const p of row) if (p && p.type !== 'p' && p.type !== 'k') pieces += VALUE[p.type];
+  return pieces <= 26 ? 'endgame' : ply < 20 ? 'opening' : 'middlegame';
+}
