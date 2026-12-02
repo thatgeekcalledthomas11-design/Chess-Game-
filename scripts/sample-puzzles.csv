@@ -1,0 +1,9 @@
+PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags
+s0001,r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3,g8f6 h5f7,600,75,95,5000,mate mateIn1 opening short,,Kings_Pawn_Game
+s0002,r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4,b1c3 a6b5,500,75,90,5000,hangingPiece opening short,,Ruy_Lopez Ruy_Lopez_Morphy_Defense
+s0003,6k1/5ppp/8/8/8/8/5PPP/3R2K1 b - - 0 1,g8h8 d1d8,700,75,95,5000,backRankMate endgame mate mateIn1 oneMove,,
+s0004,r1bqkbnr/pppp1ppp/8/4p3/2BnP3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4,f3e5 d8g5,1100,75,90,5000,fork middlegame short,,Italian_Game
+s0005,rnbqkbnr/pp2pppp/8/2pp4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3,d8b6 b1c3,1000,75,85,800,opening short advantage,,Queens_Pawn_Game Queens_Pawn_Game_London_System
+s0006,r1bqkbnr/pp1npppp/2p5/8/3PN3/8/PPP2PPP/R1BQKBNR w KQkq - 1 5,d1e2 d7f6,900,75,85,800,opening defensiveMove short,,Caro-Kann_Defense Caro-Kann_Defense_Karpov_Variation
+s0007,r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4,f3g5 d7d5,1200,75,90,5000,opening short,,Italian_Game_Two_Knights_Defense
+s0008,7k/8/6K1/8/8/8/8/R7 b - - 0 1,h8g8 a1a8,650,75,95,5000,endgame mate mateIn1 rookEndgame oneMove,,

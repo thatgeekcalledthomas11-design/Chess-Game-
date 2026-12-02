@@ -1,4 +1,4 @@
-# Builds the app (including full Stockfish) and publishes it to GitHub Pages on every push to main.
+# Builds the app (full Stockfish + Lichess puzzles) and publishes it to GitHub Pages on every push to main.
 name: Deploy
 on: { push: { branches: [main] }, workflow_dispatch: {} }
 permissions: { contents: read, pages: write, id-token: write }
@@ -12,6 +12,13 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      # The puzzle file is large; re-download it at most once a month.
+      - id: month
+        run: echo "m=$(date +%Y-%m)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with: { path: puzzles.csv.zst, key: 'lichess-puzzles-${{ steps.month.outputs.m }}' }
+      - run: test -f puzzles.csv.zst || curl -sSfL -o puzzles.csv.zst https://database.lichess.org/lichess_db_puzzle.csv.zst
+      - run: zstd -dc puzzles.csv.zst | node scripts/build-puzzles.js
       - run: FULL_ENGINE=1 npm run build
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
