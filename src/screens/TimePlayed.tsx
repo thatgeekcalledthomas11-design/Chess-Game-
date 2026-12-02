@@ -3,8 +3,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { timeLog, type DayTime } from '../lib/db';
 import { today } from '../lib/timer';
 
-const ACTS = [['play', 'Playing'], ['review', 'Reviewing'], ['other', 'Other']] as const;
-const total = (d?: DayTime) => (d?.play ?? 0) + (d?.review ?? 0) + (d?.other ?? 0);
+const ACTS = [['play', 'Playing'], ['puzzles', 'Puzzles'], ['openings', 'Openings'], ['review', 'Reviewing'], ['other', 'Other']] as const;
+const total = (d?: DayTime) => Object.values(d ?? {}).reduce((a, b) => a + (b ?? 0), 0);
 const hm = (s: number) => { const m = Math.round(s / 60); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`; };
 const daysBack = (n: number) => [...Array(n).keys()].reverse().map(i => today(new Date(Date.now() - i * 864e5)));
 

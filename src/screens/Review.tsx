@@ -6,6 +6,7 @@ import { evalCache, games, type Game } from '../lib/db';
 import { getEngine } from '../lib/engine';
 import { loadSettings } from '../lib/settings';
 import { reviewGame, TAG_TEXT, type MoveReview } from '../lib/review';
+import { leftBook } from '../lib/book';
 
 const LABEL: Record<string, string> = { blunder: 'Blunder ??', mistake: 'Mistake ?', inaccuracy: 'Inaccuracy ?!', best: 'Best', only: 'Only move !', good: 'Good' };
 const SYM: Record<string, string> = { blunder: '??', mistake: '?', inaccuracy: '?!', only: '!' };
@@ -70,6 +71,8 @@ export function Review({ id }: { id: string }) {
           <span class="lbl-blunder">{count('blunder')} blunder{count('blunder') === 1 ? '' : 's'}</span> · <span class="lbl-mistake">{count('mistake')} mistake{count('mistake') === 1 ? '' : 's'}</span> · <span class="lbl-inaccuracy">{count('inaccuracy')} inacc.</span>
         </div></div>
     </div>
+    {(() => { const lb = leftBook(g.startFen, g.ucis, g.myColor); return lb && <div class="card" onClick={() => go(lb.ply)} style="cursor:pointer">
+      <b>Opening</b><p class="muted" style="margin:4px 0 0">Move {Math.ceil(lb.ply / 2)}: you left your {lb.course} course with {r.moves[lb.ply - 1].san}. The course plays {lb.bookSan}.</p></div>; })()}
     {key.length > 0 && <><h2>Key moments</h2>{key.map(k =>
       <div class="card" onClick={() => go(k.ply)} style="cursor:pointer">
         <b>{Math.ceil(k.ply / 2)}. {k.san}</b> <span class={`lbl-${k.label}`}>{LABEL[k.label]}</span>

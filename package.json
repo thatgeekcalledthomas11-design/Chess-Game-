@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "npm run copy-engine && tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "tsx tests/review.test.ts"
+    "test": "tsx tests/review.test.ts && tsx tests/openings.test.ts"
   },
   "license": "ISC",
   "dependencies": {

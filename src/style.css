@@ -32,6 +32,6 @@ nav.tabs a.on { color: var(--text); } nav.tabs a span { display: block; font-siz
 .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; background: var(--line); font-size: 13px; margin-right: 6px; }
 .list-item { display: flex; justify-content: space-between; gap: 8px; padding: 12px; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; }
 .chart { display: flex; align-items: flex-end; gap: 3px; height: 160px; } .chart > div { flex: 1; display: flex; flex-direction: column-reverse; height: 100%; }
-.seg-play { background: var(--accent); } .seg-review { background: var(--blue); } .seg-other { background: var(--muted); }
+.seg-play { background: var(--accent); } .seg-puzzles { background: var(--orange); } .seg-openings { background: #a970ff; } .seg-review { background: var(--blue); } .seg-other { background: var(--muted); }
 .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; z-index: 20; }
 .sheet > div { background: var(--bg); width: 100%; border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); max-height: 90dvh; overflow: auto; }
